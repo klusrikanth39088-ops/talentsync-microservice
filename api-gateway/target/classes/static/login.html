@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TalentSync — Sign In &amp; Register</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;">
+
+<div class="gridEqual" style="max-width:860px;width:100%;">
+  <!-- LEFT: LOGIN / REGISTER FORM -->
+  <div class="card">
+    <h2 style="color:#38bdf8;margin-bottom:4px;">TalentSync.SOA</h2>
+    <p style="color:#94a3b8;font-size:13px;margin-bottom:14px;">Sign in or register for Candidate &amp; HR Workspace</p>
+    <div id="msg" class="msg"></div>
+
+    <div class="tabs">
+      <button type="button" class="tab active" id="tLogin" onclick="switchForm('login')">Sign In</button>
+      <button type="button" class="tab" id="tReg" onclick="switchForm('reg')">Register</button>
+    </div>
+
+    <form onsubmit="handleAuth(event)">
+      <div id="regBox" style="display:none;">
+        <label>Full Name</label><input type="text" id="fullName" placeholder="e.g. Karthik Rao">
+        <label>Role</label>
+        <select id="role">
+          <option value="CANDIDATE">CANDIDATE</option>
+          <option value="RECRUITER">RECRUITER / HR</option>
+        </select>
+      </div>
+      <label>Email</label><input type="email" id="email" required>
+      <label>Password</label><input type="password" id="password" required>
+      <button type="submit" class="btn btn-full" id="submitBtn">Sign In</button>
+    </form>
+
+    <div style="text-align:center;margin-top:12px;">
+      <a href="/" style="color:#38bdf8;font-size:13px;text-decoration:none;">&larr; Back to Home</a>
+    </div>
+  </div>
+
+  <!-- RIGHT: GENERATED JWT TOKEN BOX -->
+  <div class="card">
+    <div class="row" style="margin-bottom:8px;">
+      <h3>Generated JWT Token</h3>
+      <button type="button" class="btn btn-gray" style="padding:4px 10px;font-size:11px;" onclick="copyToken()">Copy</button>
+    </div>
+    <p style="color:#94a3b8;font-size:12px;margin-bottom:10px;">Your HS256 JWT token appears here automatically upon login:</p>
+    <pre id="rawToken" style="min-height:120px;">Waiting for login...</pre>
+    <a href="/candidate.html" id="goBtn" class="btn btn-green btn-full" style="display:none;margin-top:12px;">Open Workspace &rarr;</a>
+  </div>
+</div>
+
+<script>
+var mode = 'login';
+
+function showMsg(t) {
+  var m = document.getElementById('msg');
+  m.innerText = t;
+  m.style.display = 'block';
+}
+
+function switchForm(m) {
+  mode = m;
+  document.getElementById('regBox').style.display = (m === 'reg') ? 'block' : 'none';
+  document.getElementById('tLogin').className = (m === 'login') ? 'tab active' : 'tab';
+  document.getElementById('tReg').className = (m === 'reg') ? 'tab active' : 'tab';
+  document.getElementById('submitBtn').innerText = (m === 'login') ? 'Sign In' : 'Create Account';
+}
+
+function copyToken() {
+  var t = localStorage.getItem('token');
+  if (!t) return;
+  navigator.clipboard.writeText(t);
+  showMsg('JWT Token copied!');
+}
+
+function handleAuth(e) {
+  e.preventDefault();
+  var email = document.getElementById('email').value;
+  var password = document.getElementById('password').value;
+
+  if (mode === 'reg') {
+    var name = document.getElementById('fullName').value;
+    var role = document.getElementById('role').value;
+    fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName: name, email: email, password: password, role: role })
+    }).then(function(r) {
+      if (r.ok) {
+        localStorage.setItem('displayName', name || email.split('@'));
+        showMsg('Registered! Click Sign In now.');
+        switchForm('login');
+      } else {
+        showMsg('Registration failed.');
+      }
+    });
+  } else {
+    fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, password: password })
+    }).then(function(r) {
+      return r.json().then(function(d) { return { ok: r.ok, d: d }; });
+    }).then(function(res) {
+      if (res.ok) {
+        var userRole = (res.d.role || 'CANDIDATE').toUpperCase();
+        localStorage.setItem('token', res.d.token);
+        localStorage.setItem('role', userRole);
+        localStorage.setItem('email', email);
+        if (!localStorage.getItem('displayName')) localStorage.setItem('displayName', email.split('@'));
+
+        document.getElementById('rawToken').innerText = res.d.token;
+        var goBtn = document.getElementById('goBtn');
+        goBtn.href = (userRole === 'RECRUITER') ? '/hr.html' : '/candidate.html';
+        goBtn.style.display = 'inline-block';
+        showMsg('Authenticated as ' + userRole);
+      } else {
+        showMsg(res.d.error || 'Invalid credentials');
+      }
+    });
+  }
+}
+</script>
+</body>
+</html>

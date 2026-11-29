@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TalentSync — Candidate Workspace</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div class="nav">
+  <a href="/candidate.html" class="brand">TalentSync<span>.SOA</span> &bull; Candidate</a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button type="button" class="btn" id="bJobs" onclick="showSec('jobs')">Jobs</button>
+    <button type="button" class="btn btn-gray" id="bApps" onclick="showSec('applied')">Applied</button>
+    <button type="button" class="btn btn-gray" id="bInt" onclick="showSec('interviews')">My Interview Schedule</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span id="uLabel" style="font-size:13px;color:#38bdf8;font-weight:bold;"></span>
+    <button type="button" class="btn btn-red" onclick="logout()">Sign Out</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <h2 id="wTitle">Welcome, Candidate</h2>
+    <p style="color:#94a3b8;font-size:14px;margin-top:4px;">Browse jobs posted by HR/Admin, track your Application ID &amp; HR Shortlist status, and view your Interview Schedule.</p>
+  </div>
+
+  <!-- TAB 1: ALL POSTED JOBS -->
+  <div id="sec-jobs" class="card">
+    <div class="row" style="margin-bottom:12px;">
+      <h3>All Jobs Posted by HR / Admin</h3>
+      <button type="button" class="btn btn-gray" onclick="loadJobs()">Refresh</button>
+    </div>
+    <div id="jobsList"></div>
+  </div>
+
+  <!-- TAB 2: APPLIED JOBS & SHORTLIST STATUS -->
+  <div id="sec-applied" class="card hidden">
+    <div class="row" style="margin-bottom:12px;">
+      <h3>My Applied Jobs &amp; HR Approval Status</h3>
+      <button type="button" class="btn btn-gray" onclick="loadApps()">Refresh</button>
+    </div>
+    <div id="appsList"></div>
+  </div>
+
+  <!-- TAB 3: MY INTERVIEW SCHEDULE -->
+  <div id="sec-interviews" class="card hidden">
+    <div class="row" style="margin-bottom:12px;">
+      <h3>My Interview Schedule &amp; Offer Details</h3>
+      <button type="button" class="btn btn-gray" onclick="loadApps()">Refresh</button>
+    </div>
+    <div id="interviewList"></div>
+  </div>
+</div>
+
+<script>
+var token = localStorage.getItem('token');
+if (!token) { window.location.href = '/login.html'; }
+var uName = localStorage.getItem('displayName') || localStorage.getItem('email');
+document.getElementById('uLabel').innerText = uName + ' (CANDIDATE)';
+document.getElementById('wTitle').innerText = 'Welcome, ' + uName;
+
+function hdr() { return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }; }
+function logout() { localStorage.clear(); window.location.href = '/login.html'; }
+
+function showSec(s) {
+  document.getElementById('sec-jobs').classList.toggle('hidden', s !== 'jobs');
+  document.getElementById('sec-applied').classList.toggle('hidden', s !== 'applied');
+  document.getElementById('sec-interviews').classList.toggle('hidden', s !== 'interviews');
+  document.getElementById('bJobs').className = (s === 'jobs') ? 'btn' : 'btn btn-gray';
+  document.getElementById('bApps').className = (s === 'applied') ? 'btn' : 'btn btn-gray';
+  document.getElementById('bInt').className = (s === 'interviews') ? 'btn' : 'btn btn-gray';
+}
+
+function loadJobs() {
+  fetch('/api/jobs').then(function(r) { return r.json(); }).then(function(jobs) {
+    if (!jobs.length) {
+      document.getElementById('jobsList').innerHTML = '<p style="color:#94a3b8;">No jobs available yet.</p>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < jobs.length; i++) {
+      var j = jobs[i];
+      var jId = j.id || j.jobId;
+      var cls = (j.status === 'OPEN') ? 'open' : 'closed';
+      var btn = (j.status === 'OPEN') ? '<button type="button" class="btn" onclick="applyJob(' + jId + ')">Apply Now</button>' : '';
+      html += '<div class="item"><div class="row"><div><strong>' + j.title + '</strong> <span class="badge ' + cls + '">' + j.status + '</span>' +
+              '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">' + j.department + ' | ' + j.location + ' | ' + j.salaryRange + '</div>' +
+              '<div style="font-size:12px;color:#38bdf8;">Start: ' + (j.startDate || '-') + ' | Closing: ' + (j.closingDate || '-') + '</div></div>' +
+              '<div>' + btn + '</div></div></div>';
+    }
+    document.getElementById('jobsList').innerHTML = html;
+  });
+}
+
+function applyJob(jobId) {
+  var u = prompt('Enter your Resume URL:');
+  if (!u) return;
+  fetch('/api/applications', {
+    method: 'POST', headers: hdr(), body: JSON.stringify({ jobId: jobId, resumeUrl: u })
+  }).then(function(r) {
+    if (r.ok) { alert('Applied successfully!'); loadApps(); showSec('applied'); }
+  });
+}
+
+function loadApps() {
+  fetch('/api/applications/my', { headers: hdr() }).then(function(r) { return r.json(); }).then(function(apps) {
+    if (!apps.length) {
+      document.getElementById('appsList').innerHTML = '<p style="color:#94a3b8;">You have not applied to any jobs yet.</p>';
+      document.getElementById('interviewList').innerHTML = '<p style="color:#94a3b8;">No interviews scheduled yet.</p>';
+      return;
+    }
+
+    Promise.all(apps.map(function(a) {
+      var appId = a.id || a.applicationId;
+      return fetch('/api/recruitment/application/' + appId, { headers: hdr() }).then(function(r) {
+        return r.ok ? r.json() : null;
+      }).then(function(proc) {
+        return { app: a, appId: appId, proc: proc };
+      });
+    })).then(function(items) {
+      var appliedHtml = '';
+      var interviewHtml = '';
+
+      for (var i = 0; i < items.length; i++) {
+        var a = items[i].app;
+        var appId = items[i].appId;
+        var p = items[i].proc;
+
+        var statusBanner = '';
+        if (a.status === 'SHORTLISTED') {
+          statusBanner = '<div class="sched" style="border-left-color:#38bdf8;color:#38bdf8;"><strong>Status Update:</strong> You are <strong>SHORTLISTED</strong> by HR! Interview schedule will appear shortly.</div>';
+        } else if (a.status === 'INTERVIEWING' || a.status === 'OFFERED') {
+          statusBanner = '<div class="sched"><strong>Status Update:</strong> Shortlisted &amp; Interview Scheduled &mdash; Check <strong>My Interview Schedule</strong> tab for details.</div>';
+        }
+
+        appliedHtml += '<div class="item"><div class="row">' +
+          '<div><strong>Application ID: #' + appId + '</strong> &bull; Job #' + a.jobId + ' &bull; <a href="' + a.resumeUrl + '" target="_blank" style="color:#38bdf8;">Resume</a></div>' +
+          '<span class="badge ' + (a.status !== 'APPLIED' ? 'open' : '') + '">' + a.status + '</span>' +
+          '</div>' + statusBanner + '</div>';
+
+        if (p && p.interviewDate) {
+          var loc = (p.interviewMode === 'ONLINE')
+            ? 'Meeting Link: <a href="' + p.meetingLink + '" target="_blank" style="color:#38bdf8;font-weight:bold;">' + p.meetingLink + ' ↗</a>'
+            : 'Office Venue: <strong>' + p.interviewLocation + '</strong>';
+          var off = p.offerSalary
+            ? '<div style="margin-top:6px;color:#34d399;font-weight:bold;">Final Offer Extended: ' + p.offerSalary + '</div>'
+            : '';
+
+          interviewHtml += '<div class="item">' +
+            '<div class="row" style="margin-bottom:8px;">' +
+            '<strong>Application ID: #' + appId + ' &bull; Job #' + a.jobId + '</strong>' +
+            '<span class="badge open">' + p.interviewMode + ' INTERVIEW</span>' +
+            '</div>' +
+            '<div class="sched">' +
+            '<div><strong>Date:</strong> ' + p.interviewDate + ' &nbsp;|&nbsp; <strong>Time:</strong> ' + p.interviewTime + '</div>' +
+            '<div style="margin-top:4px;">' + loc + '</div>' +
+            '<div style="margin-top:4px;"><strong>Interviewer Panel:</strong> ' + p.interviewerName + '</div>' +
+            off +
+            '</div></div>';
+        }
+      }
+
+      document.getElementById('appsList').innerHTML = appliedHtml;
+      document.getElementById('interviewList').innerHTML = interviewHtml || '<p style="color:#94a3b8;">No interviews scheduled yet. Once HR approves and books your slot, it will appear here.</p>';
+    });
+  });
+}
+
+loadJobs();
+loadApps();
+</script>
+</body>
+</html>
