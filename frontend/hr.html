@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TalentSync — HR / Recruiter Workspace</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div class="nav">
+  <a href="/hr.html" class="brand">TalentSync<span>.SOA</span> &bull; HR / Recruiter</a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button type="button" class="btn" id="bJobs" onclick="showSec('jobs')">Manage Jobs</button>
+    <button type="button" class="btn btn-gray" id="bApps" onclick="showSec('apps')">Candidate Pipeline</button>
+    <button type="button" class="btn btn-gray" id="bSched" onclick="showSec('sched')">Schedule &amp; Offers</button>
+    <button type="button" class="btn btn-gray" id="bApi" onclick="showSec('api')">API Sandbox</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span id="uLabel" style="font-size:13px;color:#38bdf8;font-weight:bold;"></span>
+    <button type="button" class="btn btn-red" onclick="logout()">Sign Out</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <h2 id="wTitle">Welcome, HR / Recruiter</h2>
+  </div>
+
+  <!-- TAB 1: MANAGE JOBS -->
+  <div id="sec-jobs" class="grid2">
+    <div class="card">
+      <h3 style="margin-bottom:12px;">Post New Job</h3>
+      <form onsubmit="addJob(event)">
+        <label>Job Title</label><input type="text" id="jTitle" required>
+        <label>Department</label><input type="text" id="jDept" required>
+        <label>Location</label><input type="text" id="jLoc" required>
+        <label>Salary Package</label><input type="text" id="jSal" required>
+        <label>Start Date</label><input type="date" id="jStart" required>
+        <label>Closing Date</label><input type="date" id="jClose" required>
+        <button type="submit" class="btn btn-full">Publish Job</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px;">
+        <h3>All Job Requisitions</h3>
+        <button type="button" class="btn btn-gray" onclick="loadJobs()">Refresh</button>
+      </div>
+      <div id="jobsList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: CANDIDATE PIPELINE -->
+  <div id="sec-apps" class="card hidden">
+    <div class="row" style="margin-bottom:12px;">
+      <h3>All Candidate Applications</h3>
+      <button type="button" class="btn btn-gray" onclick="loadApps()">Refresh</button>
+    </div>
+    <div id="appsList"></div>
+  </div>
+
+  <!-- TAB 3: SCHEDULE & OFFERS -->
+  <div id="sec-sched" class="gridEqual hidden">
+    <div class="card">
+      <h3 style="margin-bottom:12px;">Schedule Candidate Interview</h3>
+      <form onsubmit="schedInt(event)">
+        <label>Selected Shortlisted Application ID (Auto-Fetched)</label>
+        <input type="number" id="iApp" placeholder="Click 'Schedule Interview' on a shortlisted candidate" required>
+        <label>Interview Mode</label>
+        <select id="iMode" onchange="toggleMode()">
+          <option value="ONLINE">ONLINE (Meeting Link)</option>
+          <option value="OFFLINE">OFFLINE (Location &amp; Time)</option>
+        </select>
+        <label>Date</label><input type="date" id="iDate" required>
+        <label>Time</label><input type="time" id="iTime" required>
+        <div id="linkBox">
+          <label>Meeting Link</label><input type="url" id="iLink" placeholder="https://google.com...">
+        </div>
+        <div id="locBox" class="hidden">
+          <label>Office Location</label><input type="text" id="iLoc" placeholder="Office Address">
+        </div>
+        <label>Panel Interviewer</label><input type="text" id="iPanel" required>
+        <button type="submit" class="btn btn-full">Schedule Interview</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:12px;">Extend Final Offer</h3>
+      <form onsubmit="sendOffer(event)">
+        <label>Application ID</label>
+        <input type="number" id="oApp" placeholder="Application ID" required>
+        <label>Offer Package</label>
+        <input type="text" id="oSal" placeholder="e.g. 16.5 LPA" required>
+        <button type="submit" class="btn btn-green btn-full">Release Offer</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TAB 4: API SANDBOX -->
+  <div id="sec-api" class="gridEqual hidden">
+    <div class="card">
+      <h3 style="margin-bottom:12px;">API Gateway Sandbox</h3>
+      <label>Method</label>
+      <select id="sbM"><option value="GET">GET</option><option value="POST">POST</option><option value="PATCH">PATCH</option></select>
+      <label>Gateway Path</label>
+      <input type="text" id="sbP" value="/api/jobs">
+      <label>JSON Body (for POST / PATCH)</label>
+      <textarea id="sbB" rows="4" placeholder='{"title":"Java Architect","department":"IT","location":"Remote","salaryRange":"20 LPA","startDate":"2026-11-29","closingDate":"2026-12-30"}'></textarea>
+      <button type="button" class="btn btn-full" onclick="runApi()">Send Request via Gateway</button>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <h3>Gateway HTTP Response</h3>
+        <span class="badge" id="sbSt">READY</span>
+      </div>
+      <pre id="sbR" style="min-height:220px;">Click "Send Request via Gateway" to test endpoints.</pre>
+    </div>
+  </div>
+</div>
+
+<script src="/hr.js"></script>
+</body>
+</html>
